@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the PYRA Telegram assistant if it stops polling
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pyra-bot/current/deploy/health.sh

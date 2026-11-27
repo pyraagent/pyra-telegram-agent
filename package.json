@@ -1,0 +1,24 @@
+{
+  "name": "pyra-telegram-agent",
+  "version": "2.1.0",
+  "private": true,
+  "description": "PYRA Intelligence: the read-only Telegram assistant for PYRA on Robinhood Chain",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/bot.mjs",
+    "test": "node --test test/lib.test.mjs test/format.test.mjs test/chain.test.mjs test/app.test.mjs",
+    "ask": "node scripts/ask.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.13.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pyraagent/pyra-telegram-agent.git"
+  },
+  "homepage": "https://pyraagent.com"
+}

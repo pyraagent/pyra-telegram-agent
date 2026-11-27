@@ -1,0 +1,52 @@
+[Unit]
+Description=PYRA Telegram assistant (read-only)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+# A throwaway user that owns nothing else on this host.
+DynamicUser=yes
+WorkingDirectory=/opt/pyra-bot/current
+# TELEGRAM_BOT_TOKEN and the bot's settings. root:root 600, read by systemd before the service starts.
+EnvironmentFile=/etc/pyra-bot/bot.env
+# The Anthropic API key, as a root-only file. It is the only secret the bot gets: no wallet, operator, database or RPC secret.
+LoadCredential=anthropic_api_key:/etc/pyra-bot/anthropic_api_key
+StateDirectory=pyra-bot
+ExecStart=/usr/bin/node src/bot.mjs
+Restart=always
+RestartSec=5
+# 78 means no token or a token Telegram refused: stay stopped instead of looping.
+RestartPreventExitStatus=78
+TimeoutStopSec=10
+MemoryMax=256M
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

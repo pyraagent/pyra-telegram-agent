@@ -65,4 +65,5 @@ Updating is step 1 again: the bot restarts only if it was already running. To ro
 
 1. Add the bot to the group. It posts a short introduction.
 2. Privacy mode is on by default in BotFather, so the bot sees only messages that mention it, reply to it, or are its commands. That is all it needs to answer.
-3. A group admin can send `/settings` to turn on welcome messages and scam warnings. Scam warnings only reply; the bot never deletes messages or bans anyone. To check every post rather than only the ones addressed to the bot, turn privacy mode off in BotFather. The bot still answers only mentions and replies, and logs no message text.
+3. A group admin can send `/settings` to turn on welcome messages and scam warnings. Scam warnings only reply; they never delete or ban. To check every post rather than only the ones addressed to the bot, turn privacy mode off in BotFather. The bot still answers only mentions and replies, and logs no message text.
+4. For moderation, make the bot an admin with only **Delete messages** and **Ban users**. As an admin it receives every group message, whatever its privacy setting. Then send `/modsettings` in the group: it shows the bot's actual rights and has the switch to turn moderation on. It is off until an admin does.

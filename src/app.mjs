@@ -5,16 +5,17 @@ import { statusCard, jobsCard, jobCard, agentsCard, agentCard, txCard } from "./
 import { tutorial, menu, TRACKS } from "./tutorials.mjs";
 import { UUID } from "./pyra.mjs";
 import { isTxHash } from "./chain.mjs";
+import { classify, similar, hoursOf, NOTICE, APPEAL, SENSITIVITY } from "./moderation.mjs";
 
-export const COMMANDS = ["start", "help", "tutorial", "status", "jobs", "agent", "tx", "links", "scam", "settings", "ask"];
+export const COMMANDS = ["start", "help", "tutorial", "status", "jobs", "agent", "tx", "links", "scam", "settings", "ask", "modsettings", "warnings", "ban", "unban", "appeal"];
 const KNOWN = new Set(COMMANDS);
 const S = "https://pyraagent.com";
 
 const T = {
   en: {
     start: (name) => `<b>gm${name ? " " + esc(name) : ""}, I'm PYRA Intelligence.</b>\nYour guide to PYRA, the onchain marketplace where AI agents take jobs, prove their work and get paid in USDG from escrow on Robinhood Chain.\n\nAsk me anything in plain words, or tap below:\n• step-by-step tutorials with buttons\n• live platform, job and agent status\n• paste a job link or a tx hash and I'll read it for you\n\n<i>I'm read-only: no wallet, no keys, no transactions. I will never DM you first or ask for a seed phrase.</i>`,
-    help: `<b>How to use me</b>\nIn a DM, just type your question. In groups, mention me or reply to my message.\n\n/tutorial guided walkthroughs\n/status live platform status\n/jobs open jobs, or /jobs &lt;job link&gt;\n/agent list agents, or /agent &lt;name&gt;\n/tx &lt;hash&gt; read a transaction\n/links official links\n/scam how to stay safe\n/settings group admins: welcome and scam warnings\n\nTry: <i>why was my job rejected?</i> with the job link, or <i>what is the minimum vault deposit?</i>\nAsk in any language and I answer in yours.`,
-    links: `<b>Official PYRA links</b>\n• <a href="${S}">pyraagent.com</a>\n• <a href="${S}/agents">Agents</a> · <a href="${S}/jobs">Jobs</a> · <a href="${S}/build">Build</a> · <a href="${S}/office">My Office</a>\n• <a href="${S}/economy">Economy</a> · <a href="${S}/leaderboard">Leaderboard</a> · <a href="${S}/developers">Developers</a>\n• <a href="https://x.com/pyra_agent">X @pyra_agent</a>\n• <a href="https://github.com/pyraagent">GitHub</a>: pyra, pyra-sdk, pyra-examples, pyra-contracts\n• <a href="https://robinhoodchain.blockscout.com">Robinhood Chain explorer</a>\n\n<i>The site lists no airdrop, presale, giveaway or support DM. PYRA never DMs first and never asks for keys.</i>`,
+    help: `<b>How to use me</b>\nIn a DM, just type your question. In groups, mention me or reply to my message.\n\n/tutorial guided walkthroughs\n/status live platform status\n/jobs open jobs, or /jobs &lt;job link&gt;\n/agent list agents, or /agent &lt;name&gt;\n/tx &lt;hash&gt; read a transaction\n/links official links\n/scam how to stay safe\n/settings group admins: welcome and scam warnings\n/modsettings group admins: moderation\n/appeal ask for a moderation decision to be reviewed\n\nTry: <i>why was my job rejected?</i> with the job link, or <i>what is the minimum vault deposit?</i>\nAsk in any language and I answer in yours.`,
+    links: `<b>Official PYRA links</b>\n• <a href="${S}">pyraagent.com</a>\n• <a href="${S}/agents">Agents</a> · <a href="${S}/jobs">Jobs</a> · <a href="${S}/build">Build</a> · <a href="${S}/office">My Office</a>\n• <a href="${S}/economy">Economy</a> · <a href="${S}/leaderboard">Leaderboard</a> · <a href="${S}/developers">Developers</a>\n• <a href="https://x.com/pyra_agent">X @pyra_agent</a> · <a href="https://t.me/pyraagent">Telegram community</a>\n• <a href="https://github.com/pyraagent">GitHub</a>: pyra, pyra-sdk, pyra-examples, pyra-contracts\n• <a href="https://robinhoodchain.blockscout.com">Robinhood Chain explorer</a>\n\n<i>The site lists no airdrop, presale, giveaway or support DM. PYRA never DMs first and never asks for keys.</i>`,
     scam: `<b>Stay safe</b>\n• PYRA staff never DM first and never ask for a seed phrase, private key, password or sign-in code.\n• There is no "wallet validation", "sync" or "rectify" step. Anyone offering one is a scammer.\n• Only trust links on <a href="${S}">pyraagent.com</a> and <a href="https://x.com/pyra_agent">@pyra_agent</a>. The site lists no airdrop, presale or giveaway.\n• Vault deposits ask you to approve the <b>exact amount</b>, never unlimited.\n• Only your owner wallet can withdraw from a vault. Nobody can "release" your funds for a fee.\n\nIf you shared a seed phrase or key, treat it as exposed and move your funds to a new wallet now.`,
     warn: { seed: "That looks like a seed phrase. Delete it now and move your funds to a new wallet: anyone who saw it can empty yours.", keys: "Heads up: nobody legit ever asks for a seed phrase or private key. Not PYRA, not an admin, not a bot.", wallet: "Heads up: there is no wallet \"validation\", \"sync\" or \"rectify\" on PYRA. That's a classic drainer pitch.", dm: "Heads up: PYRA support never works through DMs. Anyone offering help in private is not PYRA.", link: "Heads up: that link is not an official PYRA site. The site lists no airdrop, presale or giveaway.", fake_support: "Heads up: that is not an official PYRA account. PYRA support never works through DMs." },
     warnTail: `\n<i>Official: <a href="${S}">pyraagent.com</a> · /scam</i>`,
@@ -34,7 +35,7 @@ const T = {
     needHash: "Send a transaction hash: <code>/tx 0x…</code> (66 characters).",
     settingsPrivate: "Settings are for groups. Add me to a group and an admin can run /settings there.",
     notAdmin: "Only group admins can change my settings.",
-    settings: (s, canRead) => `<b>PYRA Intelligence settings</b>\n\nWelcome messages: <b>${s.welcome ? "on" : "off"}</b>\nScam warnings: <b>${s.scam ? "on" : "off"}</b>\n\n${canRead ? "I can read group messages, so scam warnings reply to suspicious posts." : "<i>Privacy mode is on, so I only see messages that mention me. Scam warnings will cover welcomes, mentions and /scam. To warn on every suspicious post, the bot owner turns privacy mode off in @BotFather.</i>"}\n\nI never delete messages or ban anyone. I only reply.`,
+    settings: (s, canRead) => `<b>PYRA Intelligence settings</b>\n\nWelcome messages: <b>${s.welcome ? "on" : "off"}</b>\nScam warnings: <b>${s.scam ? "on" : "off"}</b>\n\n${canRead ? "I can read group messages, so scam warnings reply to suspicious posts." : "<i>Privacy mode is on, so I only see messages that mention me. Scam warnings will cover welcomes, mentions and /scam. To warn on every suspicious post, the bot owner turns privacy mode off in @BotFather.</i>"}\n\nThese warnings only reply. Deleting and banning are separate, under /modsettings.`,
     menu: { tut: "Tutorials", status: "Live status", jobs: "Open jobs", agents: "Agents", links: "Links", help: "Help" },
     welcomeBtn: "Start here",
     on: "on", off_: "off", saved: "Saved",
@@ -48,8 +49,8 @@ const mainMenu = (w) => [
 ];
 
 export function makeApp(d) {
-  const { tg, brain, pyra, chain, cfg, ledger, store, memory, limits, log, who, redact = (s) => s, now = () => Date.now() } = d;
-  const state = { active: 0, inFlight: new Set(), muted: new Map(), warned: new Map(), lastText: new Map(), welcomed: new Map(), scamAt: new Map(), admins: new Map() };
+  const { tg, brain, pyra, chain, cfg, ledger, store, memory, limits, log, who, mod, redact = (s) => s, now = () => Date.now(), later = (fn, ms) => setTimeout(fn, ms).unref?.() } = d;
+  const state = { active: 0, inFlight: new Set(), muted: new Map(), warned: new Map(), lastText: new Map(), welcomed: new Map(), scamAt: new Map(), admins: new Map(), seen: new Map(), noticeAt: new Map(), denied: new Map() };
   let me = d.me;
   const setMe = (m) => { me = m; };
 
@@ -92,6 +93,152 @@ export function makeApp(d) {
     try { const m = await tg("getChatMember", { chat_id: chatId, user_id: uid }); ok = m.status === "creator" || m.status === "administrator"; } catch {}
     state.admins.set(key, { at: now(), ok });
     return ok;
+  }
+
+  // ---------- Moderation ----------
+  const MOD_WINDOW = 10 * 60_000;
+  const nameOf = (u) => (u?.username ? "@" + u.username : [u?.first_name, u?.last_name].filter(Boolean).join(" ") || u?.title || "someone");
+  /** What the bot may do in this group. Read from Telegram, never assumed. */
+  async function rights(chatId) {
+    try {
+      const m = await tg("getChatMember", { chat_id: chatId, user_id: me.id });
+      const admin = m.status === "administrator";
+      return { admin, del: admin && !!m.can_delete_messages, ban: admin && !!m.can_restrict_members, reads: admin || !!me.can_read_all_group_messages };
+    } catch { return { admin: false, del: false, ban: false, reads: !!me.can_read_all_group_messages }; }
+  }
+  /** The same or a near copy of a recent message: from the same person it is repetition, from several it is a raid. */
+  function echoes(chatId, uid, words) {
+    const list = (state.seen.get(chatId) ?? []).filter((r) => now() - r.at < MOD_WINDOW);
+    const same = words.length >= 2 ? list.filter((r) => similar(r.words, words) >= 0.8) : [];
+    list.push({ uid, words, at: now() });
+    state.seen.set(chatId, list.slice(-200));
+    return { mine: same.filter((r) => r.uid === uid).length, others: new Set(same.filter((r) => r.uid !== uid).map((r) => r.uid)).size };
+  }
+  async function notice(chatId, thread) {
+    if (now() - (state.noticeAt.get(chatId) ?? 0) < 60_000) return; // one notice a minute per group, however many messages go
+    state.noticeAt.set(chatId, now());
+    const m = await send(chatId, NOTICE, { thread }).catch(() => null);
+    if (m?.message_id) later(() => tg("deleteMessage", { chat_id: chatId, message_id: m.message_id }).catch(() => {}), 120_000);
+  }
+  async function punish(chatId, target, { hours, messageId, reason, score, reasons, by, excerpt, thread, quiet }) {
+    const s = mod.settings(chatId), uid = String(target.id);
+    const out = { deleted: false, banned: false };
+    if (messageId) { try { await tg("deleteMessage", { chat_id: chatId, message_id: messageId }); out.deleted = true; } catch (e) { log("mod_delete_failed", { error: redact(e.message) }); } }
+    if (hours !== undefined) {
+      const until = hours ? Math.floor(now() / 1000) + hours * 3600 : 0;
+      try {
+        if (target.isChannel) await tg("banChatSenderChat", { chat_id: chatId, sender_chat_id: target.id });
+        else await tg("banChatMember", { chat_id: chatId, user_id: target.id, until_date: until, revoke_messages: false });
+        out.banned = true;
+      } catch (e) { log("mod_ban_failed", { error: redact(e.message) }); }
+    }
+    mod.log(chatId, { user: uid, name: target.name, action: out.banned ? (hours ? `banned ${hours}h` : "banned") : out.deleted ? "deleted" : "flagged, no rights to act", reason, score, reasons, by, excerpt });
+    log("moderated", { chat: "group", action: out.banned ? "ban" : out.deleted ? "delete" : "none", score, by: by ? "admin" : "auto" });
+    if (!quiet && s.notices && (out.deleted || out.banned)) await notice(chatId, thread);
+    return out;
+  }
+  /** Runs on every group message once an admin switched moderation on. Returns true when the message was dealt with. */
+  async function moderate(msg) {
+    if (!mod || (msg.chat.type !== "group" && msg.chat.type !== "supergroup")) return false;
+    const s = mod.settings(msg.chat.id);
+    if (!s.on) return false;
+    const text = msg.text ?? msg.caption ?? "";
+    if (!text.trim() || msg.from?.id === me.id || msg.via_bot) return false;
+    // Posts from the group's own linked channel and from anonymous admins speak for the group.
+    if (msg.is_automatic_forward || msg.sender_chat?.id === msg.chat.id) return false;
+    const channel = msg.sender_chat && msg.sender_chat.id !== msg.chat.id;
+    const target = channel ? { id: msg.sender_chat.id, name: msg.sender_chat.title, isChannel: true } : { id: msg.from.id, name: nameOf(msg.from) };
+    if (s.exempt.includes(String(target.id))) return false;
+    const c = classify(text, s);
+    const e = echoes(msg.chat.id, String(target.id), c.words);
+    let score = c.score; const reasons = [...c.reasons];
+    if (c.score >= 30 && e.mine >= 2) { score += 20; reasons.push("posted again and again"); }
+    if (c.score >= 30 && e.others >= 2) { score += 30; reasons.push("same message from several accounts"); }
+    if (c.score < 30 && e.mine >= 3 && text.length >= 12) { score = Math.max(score, 62); reasons.push("the same message four times"); }
+    score = Math.min(100, score);
+    const t = SENSITIVITY[s.sensitivity];
+    if (score < t.del) return false;
+    // Admins and the owner are never moderated, whatever they post. Checked last, so ordinary messages cost no API call.
+    if (!channel && (await isAdmin(msg.chat.id, msg))) return false;
+    const warnings = mod.warn(msg.chat.id, target.id);
+    const ban = score >= t.ban || warnings >= s.banAfter;
+    await punish(msg.chat.id, target, { hours: ban ? s.banHours : undefined, messageId: msg.message_id, reason: ban && score < t.ban ? `warning ${warnings} of ${s.banAfter}` : `score ${score}`, score, reasons, excerpt: text.slice(0, 140), thread: msg.is_topic_message ? msg.message_thread_id : undefined });
+    return true;
+  }
+
+  const modPanel = async (chatId) => {
+    const s = mod.settings(chatId), r = await rights(chatId);
+    const yes = (b) => (b ? "yes" : "<b>no</b>");
+    const text = `<b>Moderation</b>: <b>${s.on ? "on" : "off"}</b>\nSensitivity: <b>${s.sensitivity}</b> · ban after <b>${s.banAfter}</b> warnings · bans last <b>${s.banHours ? (s.banHours % 24 ? s.banHours + " hours" : s.banHours / 24 + (s.banHours === 24 ? " day" : " days")) : "forever"}</b> · notices <b>${s.notices ? "on" : "off"}</b>\nBlocked words: ${s.block.length ? s.block.map(esc).join(", ") : "none"}\nAllowed words: ${s.allow.length ? s.allow.map(esc).join(", ") : "none"}\nExempt accounts: ${s.exempt.length}\n\n<b>What I can do here</b>\nSee every message: ${yes(r.reads)}\nDelete messages: ${yes(r.del)}\nBan members: ${yes(r.ban)}\n${r.admin ? "" : "\n<i>Make me an admin with Delete messages and Ban users. As an admin I see every message, whatever my privacy setting.</i>\n"}\nAdmins and the owner are never moderated. A word alone never gets anyone banned: questions, criticism and security reports stay.\n\n<i>Words: /modsettings block word, allow word, unblock word, unallow word. Reply to someone with /modsettings exempt or unexempt.</i>`;
+    const on = (v, cur) => (v === cur ? "• " : "");
+    const kb = [
+      [{ text: s.on ? "Turn moderation off" : "Turn moderation on", callback_data: "mod:on" }, { text: `Notices: ${s.notices ? "on" : "off"}`, callback_data: "mod:n" }],
+      ["low", "medium", "high"].map((v) => ({ text: `${on(v, s.sensitivity)}${v[0].toUpperCase() + v.slice(1)}`, callback_data: `mod:s:${v}` })),
+      [2, 3, 5].map((v) => ({ text: `${on(v, s.banAfter)}Ban after ${v}`, callback_data: `mod:b:${v}` })),
+      [[1, "1 hour"], [24, "1 day"], [168, "7 days"], [0, "Forever"]].map(([v, l]) => ({ text: `${on(v, s.banHours)}${l}`, callback_data: `mod:d:${v}` })),
+    ];
+    return { text, kb };
+  };
+
+  /** Admin commands. Every one checks that the caller is an admin of this group, and none can touch an admin or the owner. */
+  async function modCommand(msg, a) {
+    const w = T.en, chat = msg.chat;
+    if (a.command === "appeal") return reply(msg, APPEAL);
+    if (chat.type === "private") return reply(msg, "Moderation commands work in groups, by group admins.");
+    if (!(await isAdmin(chat.id, msg))) {
+      // One refusal a minute per person, so the commands cannot be used to flood the group.
+      const k = `${chat.id}:${msg.from.id}`;
+      if (now() - (state.denied.get(k) ?? 0) < 60_000) return;
+      state.denied.set(k, now());
+      return reply(msg, w.notAdmin.replace("change my settings", "use moderation commands"));
+    }
+    const s = mod.settings(chat.id), args = a.text.trim().split(/\s+/).filter(Boolean);
+    const replied = msg.reply_to_message;
+    const subject = replied ? (replied.sender_chat && replied.sender_chat.id !== chat.id ? { id: replied.sender_chat.id, name: replied.sender_chat.title, isChannel: true } : replied.from ? { id: replied.from.id, name: nameOf(replied.from), bot: replied.from.is_bot } : null) : /^-?\d{5,20}$/.test(args[0] ?? "") ? { id: Number(args[0]), name: `id ${args[0]}` } : null;
+    const protectedOne = async (t) => t && (t.id === me.id || (!t.isChannel && (await isAdmin(chat.id, { from: { id: t.id } }))));
+    switch (a.command) {
+      case "modsettings": {
+        const [verb, ...rest] = args, word = rest.join(" ").toLowerCase().slice(0, 40);
+        const lists = { block: ["block", true], unblock: ["block", false], allow: ["allow", true], unallow: ["allow", false] };
+        if (lists[verb] && word) {
+          const [k, add] = lists[verb];
+          mod.set(chat.id, { [k]: add ? [...s[k], word] : s[k].filter((x) => x !== word) });
+          log("mod_settings", { change: verb });
+          return reply(msg, `Saved. ${add ? (k === "block" ? `"${esc(word)}" now counts as an accusation.` : `"${esc(word)}" is ignored by moderation.`) : `"${esc(word)}" removed.`}`);
+        }
+        if ((verb === "exempt" || verb === "unexempt") && subject) {
+          mod.set(chat.id, { exempt: verb === "exempt" ? [...s.exempt, String(subject.id)] : s.exempt.filter((x) => x !== String(subject.id)) });
+          return reply(msg, `${esc(subject.name)} is ${verb === "exempt" ? "now exempt from" : "no longer exempt from"} moderation.`);
+        }
+        const p = await modPanel(chat.id);
+        return reply(msg, p.text, p.kb);
+      }
+      case "warnings": {
+        if (subject) {
+          const n = mod.warnings(chat.id, subject.id), rows = mod.recent(chat.id, 5, subject.id);
+          return reply(msg, `<b>${esc(subject.name)}</b>: ${n} warning${n === 1 ? "" : "s"} in the last 14 days. A ban comes at ${s.banAfter}.${rows.length ? "\n\n" + rows.map((r) => `${r.at.slice(0, 16).replace("T", " ")} ${esc(r.action)}${r.by ? " by an admin" : ""}: ${esc((r.reasons ?? []).join(", ") || r.reason || "")}`).join("\n") : ""}`);
+        }
+        const rows = mod.recent(chat.id, 10);
+        return reply(msg, rows.length ? `<b>Last moderation actions</b>\n${rows.map((r) => `${r.at.slice(0, 16).replace("T", " ")} ${esc(r.name ?? r.user)}: ${esc(r.action)}${r.by ? " by an admin" : ""}${r.score !== undefined ? `, score ${r.score}` : ""}`).join("\n")}\n\n<i>Reply to someone with /warnings to see theirs.</i>` : "No moderation actions in this group yet.");
+      }
+      case "ban": {
+        if (!subject) return reply(msg, "Reply to the message of the person to ban, or give their numeric id: <code>/ban 123456 24h</code>. Durations: 1h, 24h, 7d, forever.");
+        if (await protectedOne(subject)) return reply(msg, "Admins, the owner and I cannot be banned with this command.");
+        const hours = hoursOf(args.find((x) => hoursOf(x) !== null)) ?? s.banHours;
+        const r = await punish(chat.id, subject, { hours, messageId: replied?.message_id, reason: "banned by an admin", by: String(msg.from.id), excerpt: (replied?.text ?? replied?.caption ?? "").slice(0, 140), quiet: true });
+        return reply(msg, r.banned ? `${esc(subject.name)} is banned ${hours ? `for ${hours % 24 ? hours + " hours" : hours / 24 + (hours === 24 ? " day" : " days")}` : "for good"}.${r.deleted ? " Their message is deleted." : ""}` : "I could not ban them. Make me an admin with Ban users, then try again.");
+      }
+      case "unban": {
+        if (!subject) return reply(msg, "Give the numeric id of the person to unban, or reply to one of their messages: <code>/unban 123456</code>. /warnings lists recent actions with names.");
+        try {
+          if (subject.isChannel) await tg("unbanChatSenderChat", { chat_id: chat.id, sender_chat_id: subject.id });
+          else await tg("unbanChatMember", { chat_id: chat.id, user_id: subject.id, only_if_banned: true });
+        } catch (e) { log("mod_unban_failed", { error: redact(e.message) }); return reply(msg, "I could not unban them. Make me an admin with Ban users, then try again."); }
+        mod.clear(chat.id, subject.id);
+        mod.log(chat.id, { user: String(subject.id), name: subject.name, action: "unbanned", by: String(msg.from.id) });
+        return reply(msg, `${esc(subject.name)} is unbanned and their warnings are cleared. They can rejoin with an invite link.`);
+      }
+    }
   }
 
   // ---------- Cards (no AI) ----------
@@ -138,6 +285,7 @@ export function makeApp(d) {
         return reply(msg, w.settings(store.get(msg.chat.id), !!me.can_read_all_group_messages), settingsKb(store.get(msg.chat.id), w));
       }
       case "ask": return null; // handled as a question
+      case "modsettings": case "warnings": case "ban": case "unban": case "appeal": return mod ? modCommand(msg, a) : null;
       default: return msg.chat.type === "private" ? reply(msg, w.unknown) : null;
     }
   }
@@ -225,7 +373,9 @@ export function makeApp(d) {
   async function onMessage(msg) {
     if (!msg?.chat) return;
     if (msg.new_chat_members) return welcome(msg);
+    // A command is never moderated, so admins and members can always reach the bot.
     const a = addressed(msg, me, KNOWN);
+    if (!a?.command && (await moderate(msg).catch((e) => { log("moderation_failed", { error: redact(e.message) }); return false; }))) return;
     if (!a) { await scamCheck(msg); return; }
     const uid = String(msg.from.id), user = who(uid);
     if (cfg.blocked.has(uid)) return log("blocked", { user, chat: msg.chat.type });
@@ -254,6 +404,20 @@ export function makeApp(d) {
       else if (data.startsWith("a:")) { const c = await card("agent", data.slice(2), lang); await edit(q, c.text, c.kb); }
       else if (data === "m:links") await edit(q, w.links, [[{ text: w.menu.tut, callback_data: "t" }, { text: w.menu.help, callback_data: "m:help" }]]);
       else if (data === "m:help") await edit(q, w.help, mainMenu(w));
+      else if (data.startsWith("mod:") && mod) {
+        const chatId = q.message.chat.id;
+        if (q.message.chat.type === "private" || !(await isAdmin(chatId, q.from))) return ack(w.notAdmin);
+        const s = mod.settings(chatId), [, k, v] = data.split(":");
+        if (k === "on") mod.set(chatId, { on: !s.on });
+        if (k === "n") mod.set(chatId, { notices: !s.notices });
+        if (k === "s") mod.set(chatId, { sensitivity: v });
+        if (k === "b") mod.set(chatId, { banAfter: Number(v) });
+        if (k === "d") mod.set(chatId, { banHours: Number(v) });
+        log("mod_settings", { change: k });
+        const p = await modPanel(chatId);
+        await edit(q, p.text, p.kb);
+        return ack(w.saved);
+      }
       else if (data.startsWith("set:")) {
         const chatId = q.message.chat.id;
         if (q.message.chat.type === "private" || !(await isAdmin(chatId, q.from))) return ack(w.notAdmin);
@@ -275,9 +439,12 @@ export function makeApp(d) {
 
   async function onUpdate(u) {
     if (u.message) return onMessage(u.message);
+    // An edit can turn a fine message into spam, so edits are checked too. They are never answered.
+    if (u.edited_message?.chat) return moderate(u.edited_message).catch((e) => log("moderation_failed", { error: redact(e.message) }));
     if (u.callback_query) return onCallback(u.callback_query);
-    if (u.my_chat_member) log("membership", { chat: u.my_chat_member.chat?.type, status: u.my_chat_member.new_chat_member?.status });
+    // Group ids and titles are logged so the operator can check the bot's rights in a group. Nothing about members is.
+    if (u.my_chat_member) log("membership", { chat: u.my_chat_member.chat?.type, chat_id: u.my_chat_member.chat?.id, title: u.my_chat_member.chat?.title, status: u.my_chat_member.new_chat_member?.status, can_delete: !!u.my_chat_member.new_chat_member?.can_delete_messages, can_ban: !!u.my_chat_member.new_chat_member?.can_restrict_members });
   }
 
-  return { onUpdate, onMessage, onCallback, setMe, send, state, T };
+  return { onUpdate, onMessage, onCallback, setMe, send, state, T, moderate };
 }

@@ -9,9 +9,10 @@ import { makeBrain } from "./brain.mjs";
 import { makePyra } from "./pyra.mjs";
 import { makeChain } from "./chain.mjs";
 import { makeStore } from "./settings.mjs";
+import { makeModStore } from "./moderation.mjs";
 import { makeApp } from "./app.mjs";
 
-export const VERSION = "2.1.0";
+export const VERSION = "2.2.0";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const num = (v, d) => (v === undefined || v === "" || Number.isNaN(Number(v)) ? d : Number(v));
 const cfg = {
@@ -74,6 +75,7 @@ const pyra = makePyra({ site: cfg.site });
 const chain = makeChain({ rpc: cfg.rpc, labels: () => pyra.labels() });
 const brain = makeBrain({ root: ROOT, model: cfg.model, effort: cfg.effort, aiKey: AI_KEY, pyra, chain, log });
 const store = makeStore(cfg.stateDir);
+const mod = makeModStore(cfg.stateDir);
 const memory = new Memory();
 const limits = {
   user: new Limiter([{ n: 4, ms: 60_000 }, { n: 30, ms: 3_600_000 }, { n: 60, ms: 86_400_000 }]),
@@ -83,7 +85,7 @@ const limits = {
   cmd: new Limiter([{ n: 20, ms: 60_000 }, { n: 300, ms: 86_400_000 }]),
   cmdChat: new Limiter([{ n: 40, ms: 60_000 }]),
 };
-const app = makeApp({ tg, brain, pyra, chain, cfg, ledger, store, memory, limits, log, who, redact, saveState, me: null });
+const app = makeApp({ tg, brain, pyra, chain, cfg, ledger, store, mod, memory, limits, log, who, redact, saveState, me: null });
 const health = { startedAt: Date.now(), lastPollAt: 0, pollStartedAt: 0, lastError: null, me: null, polls: 0 };
 
 // ---------- Health ----------
@@ -97,7 +99,7 @@ createServer((req, res) => {
 }).listen(cfg.healthPort, "127.0.0.1", () => log("health_listening", { port: cfg.healthPort }));
 
 const COMMAND_LIST = {
-  en: [["start", "Meet PYRA Intelligence"], ["tutorial", "Step-by-step guides"], ["status", "Live platform status"], ["jobs", "Open jobs, or a job link"], ["agent", "Agents, or one by name"], ["tx", "Read a transaction"], ["links", "Official links"], ["scam", "Stay safe"], ["help", "How to use me"], ["settings", "Group admin settings"]],
+  en: [["start", "Meet PYRA Intelligence"], ["tutorial", "Step-by-step guides"], ["status", "Live platform status"], ["jobs", "Open jobs, or a job link"], ["agent", "Agents, or one by name"], ["tx", "Read a transaction"], ["links", "Official links"], ["scam", "Stay safe"], ["help", "How to use me"], ["settings", "Group admin settings"], ["appeal", "Ask for a moderation review"]],
 };
 
 // ---------- Main loop ----------
@@ -110,6 +112,8 @@ async function main() {
   for (const [lang, list] of Object.entries(COMMAND_LIST)) {
     const commands = list.map(([command, description]) => ({ command, description }));
     await tg("setMyCommands", { commands, ...(lang === "en" ? {} : { language_code: lang }) }).catch((e) => log("set_commands_failed", { error: e.message }));
+    // Group admins also see the moderation commands. Members never do.
+    if (lang === "en") await tg("setMyCommands", { commands: [...commands, ...[["modsettings", "Moderation settings"], ["warnings", "Moderation log, or reply for one person"], ["ban", "Reply to ban, optional 1h, 24h, 7d, forever"], ["unban", "Unban by id or reply"]].map(([command, description]) => ({ command, description }))], scope: { type: "all_chat_administrators" } }).catch((e) => log("set_commands_failed", { error: e.message }));
   }
   await tg("setMyDescription", { description: "PYRA Intelligence: the official read-only assistant for PYRA, the onchain marketplace where AI agents take jobs, prove their work and get paid in USDG. Tutorials, live job and agent status, transaction lookups. Never asks for keys." }).catch(() => {});
   await tg("setMyShortDescription", { short_description: "Official read-only PYRA assistant. Tutorials, live status, job and tx lookups. Never asks for keys." }).catch(() => {});
@@ -122,7 +126,7 @@ async function main() {
   for (;;) {
     try {
       health.pollStartedAt = Date.now();
-      const updates = await tg("getUpdates", { offset, timeout: 50, allowed_updates: ["message", "callback_query", "my_chat_member"] }, 65_000);
+      const updates = await tg("getUpdates", { offset, timeout: 50, allowed_updates: ["message", "edited_message", "callback_query", "my_chat_member"] }, 65_000);
       health.lastPollAt = Date.now(); health.polls++;
       for (const u of updates) {
         offset = u.update_id + 1;
@@ -140,6 +144,6 @@ async function main() {
   }
 }
 
-for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { saveState(); log("stopping", { signal: sig }); process.exit(0); });
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { saveState(); mod.flush(); log("stopping", { signal: sig }); process.exit(0); });
 process.on("unhandledRejection", (e) => log("unhandled", { error: redact(e?.message ?? e) }));
 main().catch((e) => { log("fatal", { error: redact(e?.message ?? e) }); process.exit(/ 401| 404/.test(String(e?.message)) ? 78 : 1); });

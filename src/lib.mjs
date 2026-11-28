@@ -18,7 +18,7 @@ export function addressed(msg, me, known = new Set()) {
     if (type !== "private" && target && target.toLowerCase() !== me.username.toLowerCase()) return null;
     // A bare /command in a group counts only if it is one of ours. Anything else stays with whichever bot it was meant for.
     if (type !== "private" && !target && !known.has(name.toLowerCase()) && !(msg.reply_to_message?.from?.id === me.id)) return null;
-    return { command: name.toLowerCase(), text: text.slice(cmd.length).replace(new RegExp(handle, "ig"), " ").replace(/s+/g, " ").trim() };
+    return { command: name.toLowerCase(), text: text.slice(cmd.length).replace(new RegExp(handle, "ig"), " ").replace(/\s+/g, " ").trim() };
   }
   if (type === "private") return { text: strip };
   if (type !== "group" && type !== "supergroup") return null;

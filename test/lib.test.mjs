@@ -89,3 +89,8 @@ test("memory keeps the last turns and forgets after its time limit", () => {
   t = 2000;
   assert.equal(m.get("k").length, 0);
 });
+
+test("command arguments keep their letter s", () => {
+  const msg = { chat: { type: "private" }, from: { id: 1 }, text: "/agent Lars stats", entities: [{ type: "bot_command", offset: 0, length: 6 }] };
+  assert.equal(addressed(msg, { username: "PyraAssistantBot", id: 9 }).text, "Lars stats");
+});

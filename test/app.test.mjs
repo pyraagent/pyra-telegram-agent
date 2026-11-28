@@ -57,6 +57,15 @@ const press = (data, extra = {}) => app.onCallback({ id: "cb" + msgId++, data, f
 
 beforeEach(() => build());
 
+test("/links and /scam name the official Telegram, X and website", async () => {
+  for (const c of ["/links", "/scam"]) {
+    await app.onMessage(dm(c));
+    const t = lastText();
+    for (const url of ["https://t.me/pyraagent", "https://x.com/pyra_agent", "https://pyraagent.com"]) assert.ok(t.includes(url), `${c} gives ${url}`);
+    assert.doesNotMatch(t, /no telegram/i);
+  }
+});
+
 test("/start greets with the main menu and the read-only promise", async () => {
   await app.onMessage(dm("/start"));
   const m = sent()[0].body;

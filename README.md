@@ -103,7 +103,7 @@ Node 22 or newer, one runtime dependency (`@anthropic-ai/sdk`), no framework, no
 
 ```bash
 npm ci
-npm test                                         # 130 offline tests against a fake Telegram, no keys needed
+npm test                                         # 136 offline tests against a fake Telegram, no keys needed
 TELEGRAM_BOT_TOKEN=... ANTHROPIC_API_KEY=... npm start
 ```
 

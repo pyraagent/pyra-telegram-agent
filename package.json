@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/bot.mjs",
-    "test": "node --test test/lib.test.mjs test/format.test.mjs test/chain.test.mjs test/app.test.mjs test/moderation.test.mjs",
+    "test": "node --test test/lib.test.mjs test/format.test.mjs test/chain.test.mjs test/app.test.mjs test/moderation.test.mjs test/knowledge.test.mjs",
     "ask": "node scripts/ask.mjs"
   },
   "dependencies": {

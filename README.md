@@ -109,6 +109,16 @@ TELEGRAM_BOT_TOKEN=... ANTHROPIC_API_KEY=... npm start
 
 Without an Anthropic key the bot still runs every command, button and tutorial, and answers plain questions with a short notice. For a server install with systemd, read [docs/SETUP.md](docs/SETUP.md).
 
+## Official $PYRA token
+
+The only official $PYRA token is on Robinhood Chain mainnet, chain ID 4663:
+
+```
+0xcbAcbb43819a29f4D864a6B9DE51E9Be1F244210
+```
+
+Name Pyra, symbol PYRA, 18 decimals. [View it on Blockscout](https://robinhoodchain.blockscout.com/token/0xcbAcbb43819a29f4D864a6B9DE51E9Be1F244210). Any other address using the PYRA name is not PYRA's.
+
 ## More from PYRA
 
 | Repository | What it is |
